@@ -1,0 +1,36 @@
+name: Build Optasia for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [optasia-source.zip]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the source
+        shell: pwsh
+        run: Expand-Archive -Path optasia-source.zip -DestinationPath src
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Keep the built parts between builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/optasia -> target
+      - name: Tests for the logic part
+        working-directory: src/optasia
+        run: cargo test -p optasia-core --release
+      - name: Build the program
+        working-directory: src/optasia
+        run: cargo build -p optasia-test --release
+      - name: Collect the files
+        shell: pwsh
+        working-directory: src/optasia
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/optasia-test.exe dist/optasia-reader.exe
+          Copy-Item README-TEST.md dist/README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Optasia-Reader
+          path: src/optasia/dist/*
